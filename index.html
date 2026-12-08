@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medidor DNP e Altura</title>
+<meta name="claude:search" content="Ferramenta de ótica para medir DNP (distância naso-pupilar) e altura de montagem de lentes multifocais a partir de uma foto do cliente usando a armação, tirada no celular. O usuário calibra com a medida da lente ou um cartão, marca pupilas, ponte e base das lentes, e recebe as medidas em milímetros com histórico. Parece um pupilômetro digital ou um centrador óptico de bancada.">
+<meta name="theme-color" content="#0b0d0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Medidor DNP">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: preciso, de bancada de ótica; calmo e clínico.
+   IDEA: um centrador óptico digital — a foto como tela de medição com retículos.
+   PICTURE: a própria foto do cliente com retículos, linha de referência e cotas em mm.
+   COLOUR and TYPE: câmara escura grafite, branco; retículos rosa (pupilas), ciano (armação), âmbar (referência). Barlow.
+   LAYOUT: área de medição no topo em faixa escura; abaixo resultados grandes, calibração, histórico. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1012);--ink:light-dark(#121417,#eef0f2);--mut:light-dark(#5b6470,#9aa3ad);--line:light-dark(#e3e6ea,#262b31);--card:light-dark(#f4f5f7,#171a1e);--dark:#0b0d0f;--pk:#ff3d6e;--cy:#22d3ee;--am:#ffc400;--btn:light-dark(#121417,#eef0f2);--btnink:light-dark(#fff,#121417)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:22px;margin-bottom:12px}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-within{outline:3px solid var(--cy);outline-offset:2px}
+.pri{background:var(--btn);color:var(--btnink);border-color:transparent;font-weight:600}
+input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.mut{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--dark);color:#eef0f2;padding-top:16px;padding-bottom:20px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.hd h1{font-size:clamp(26px,5vw,40px)}
+.hd p{margin:2px 0 0;color:#9aa3ad;font-size:14px}
+.shot{display:flex;gap:8px;flex-wrap:wrap}
+label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;cursor:pointer;font-weight:600;background:#eef0f2;color:#0b0d0f}
+label.btn.alt{background:transparent;color:#eef0f2;border:1px solid #39414a}
+label.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.work{display:grid;gap:14px}
+@media(min-width:900px){.work{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}}
+#stage{position:relative;height:420px;border-radius:14px;overflow:hidden;background:#000;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.demo{position:absolute;left:10px;bottom:10px;font-size:13px;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:8px;color:#fff}
+.zm{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zm button,.nud button{background:rgba(20,24,28,.85);color:#fff;border-color:#39414a;width:44px;padding:0;font-size:20px}
+.side{display:grid;gap:12px}
+.step{background:#151a1f;border:1px solid #262d35;border-radius:14px;padding:14px}
+.step b{display:block;font-size:18px}
+.step span{color:#aab3bd;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:#151a1f;color:#dfe4ea;border-color:#2a3138;font-size:15px;padding:0 12px}
+.chip i{width:12px;height:12px;border-radius:50%;border:2px solid var(--c);flex:none}
+.chip.ok i{background:var(--c)}
+.chip.on{border-color:var(--c);background:#1f262d;color:#fff}
+.nud{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#aab3bd;font-size:14px}
+.nud .x{margin-left:auto;width:auto;padding:0 12px;font-size:15px}
+</style>
+<header class="band top">
+  <div class="hd">
+    <div><h1>Medidor DNP e Altura</h1><p>Centragem para lentes multifocais pela foto do cliente usando a armação</p></div>
+    <div class="shot">
+      <label class="btn">Tirar foto<input type="file" accept="image/*" capture="environment" id="fCam"></label>
+      <label class="btn alt">Da galeria<input type="file" accept="image/*" id="fGal"></label>
+    </div>
+  </div>
+  <div class="work">
+    <div id="stage"><canvas id="cv" aria-label="Foto para marcação dos pontos"></canvas>
+      <div class="demo" id="demoTag">Exemplo ilustrativo: tire uma foto para medir</div>
+      <div class="zm"><button id="zIn" aria-label="Aproximar">+</button><button id="zOut" aria-label="Afastar">−</button><button id="zFit" aria-label="Ajustar à tela" style="font-size:14px">1:1</button></div>
+    </div>
+    <div class="side">
+      <div class="step" aria-live="polite"><b id="stName"></b><span id="stHint"></span></div>
+      <div class="chips" id="chips"></div>
+      <div class="nud"><span>Ajuste fino:</span>
+        <button data-n="-1,0" aria-label="Mover à esquerda">←</button><button data-n="0,-1" aria-label="Mover para cima">↑</button><button data-n="0,1" aria-label="Mover para baixo">↓</button><button data-n="1,0" aria-label="Mover à direita">→</button>
+        <button class="x" id="clrPt">Apagar ponto</button></div>
+      <p class="mut" style="color:#8f99a4;margin:0">Toque na foto para colocar o ponto selecionado. Arraste um ponto para corrigir — uma lupa aparece no canto. Use dois dedos ou os botões para dar zoom.</p>
+    </div>
+  </div>
+</header>
+
+<style>
+.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:760px){.res{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.m{background:var(--card);border-radius:14px;padding:14px 16px;border-top:4px solid var(--c)}
+.m small{display:block;color:var(--mut);font-size:14px}
+.m strong{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:clamp(34px,7vw,48px);line-height:1.05;white-space:nowrap}
+.m strong em{font-style:normal;font-size:18px;color:var(--mut);margin-left:3px}
+.m .n{font-size:13px;color:var(--mut);white-space:nowrap}
+.warn{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:light-dark(#fff4d6,#2b2410);color:light-dark(#6b4e00,#ffd970);font-size:15px}
+.warn:empty{display:none}
+.save{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.save input{flex:1 1 220px;width:auto}
+</style>
+<section class="band" id="resultados">
+  <h2>Medidas</h2>
+  <div class="res">
+    <div class="m" style="--c:var(--pk)"><small>DNP OD</small><strong id="rDOD">—</strong><span class="n" id="nDOD"></span></div>
+    <div class="m" style="--c:var(--pk)"><small>DNP OE</small><strong id="rDOE">—</strong><span class="n" id="nDOE"></span></div>
+    <div class="m" style="--c:var(--cy)"><small>Altura OD</small><strong id="rHOD">—</strong><span class="n">pupila até a base da lente</span></div>
+    <div class="m" style="--c:var(--cy)"><small>Altura OE</small><strong id="rHOE">—</strong><span class="n">pupila até a base da lente</span></div>
+    <div class="m" style="--c:var(--am)"><small>DP total</small><strong id="rDP">—</strong><span class="n" id="nDP"></span></div>
+  </div>
+  <p class="warn" id="warn"></p>
+  <div class="save">
+    <input id="cli" placeholder="Nome do cliente ou nº da OS" aria-label="Nome do cliente">
+    <button class="pri" id="bSave">Salvar medida</button>
+    <button id="bCopy">Copiar resumo</button>
+  </div>
+  <p class="mut" id="msg" aria-live="polite"></p>
+</section>
+
+<style>
+.cfg{display:grid;gap:20px}
+@media(min-width:760px){.cfg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fld{display:grid;gap:4px;margin-bottom:12px}
+.fld label{font-size:14px;font-weight:600}
+.row{display:flex;gap:10px;align-items:center}
+.row input[type=checkbox]{width:22px;min-height:22px;height:22px;flex:none}
+.tips{margin:0;padding-left:20px}.tips li{margin-bottom:6px}
+</style>
+<section class="band" style="border-top:1px solid var(--line)">
+  <div class="cfg">
+    <div>
+      <h2>Calibração</h2>
+      <div class="fld"><label for="refT">Referência de tamanho na foto</label>
+        <select id="refT"><option value="A">Largura da lente (medida A da armação)</option><option value="C">Cartão de crédito encostado na testa (85,6 mm)</option><option value="O">Outra medida conhecida</option></select></div>
+      <div class="fld"><label for="refMm">Tamanho da referência (mm)</label><input id="refMm" type="number" inputmode="decimal" step="0.1" min="5" value="52"></div>
+      <p class="mut" id="refHint"></p>
+    </div>
+    <div>
+      <h2>DNP para longe</h2>
+      <div class="row fld"><input type="checkbox" id="corr" checked><label for="corr">Corrigir convergência (o cliente olhou para a câmera, perto)</label></div>
+      <div class="fld"><label for="dist">Distância câmera → armação (cm)</label><input id="dist" type="number" inputmode="decimal" step="1" min="20" max="200" value="40"></div>
+      <div class="fld"><label for="cr">Centro de rotação → plano da armação (mm)</label><input id="cr" type="number" inputmode="decimal" step="0.5" min="15" max="40" value="27"></div>
+      <p class="mut">A DNP medida a curta distância sai menor que a de longe. A correção usa DNP longe = DNP medida × (D + 27) ÷ D. A altura não é corrigida: tire a foto com a câmera na altura dos olhos.</p>
+    </div>
+  </div>
+  <h2 style="margin-top:12px">Como tirar a foto</h2>
+  <ol class="tips">
+    <li>Cliente com a armação já ajustada (plaquetas, inclinação e altura no rosto), cabeça reta, olhando para a lente da câmera.</li>
+    <li>Câmera na altura dos olhos, de frente, a cerca de 40 cm. Meça essa distância e informe acima.</li>
+    <li>Calibre pela medida A da lente (gravada na haste, ex.: 52□18) marcando as bordas internas do aro, ou por um cartão encostado na testa.</li>
+    <li>Marque a base no ponto mais baixo do aro interno (canaleta). Em armação sem aro, marque a borda inferior da lente demo.</li>
+    <li>Confira a medida de altura em mais de uma foto antes de enviar ao laboratório.</li>
+  </ol>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+.hact{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.del{min-height:36px;padding:0 10px;font-size:14px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<section class="band" style="border-top:1px solid var(--line)">
+  <h2>Histórico neste aparelho</h2>
+  <div class="hact"><button id="bCsv">Copiar planilha (CSV)</button></div>
+  <div id="hist"></div>
+  <textarea id="clipFb" aria-hidden="true" style="position:fixed;left:-9999px;top:0"></textarea>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+const PK='#ff3d6e',CY='#22d3ee',AM='#ffc400';
+const P=[
+ {k:'r1',n:'Ref. 1',c:AM,h:'Início da referência: borda interna temporal da lente OD (ou uma ponta do cartão).'},
+ {k:'r2',n:'Ref. 2',c:AM,h:'Fim da referência: borda interna nasal da mesma lente (ou a outra ponta do cartão).'},
+ {k:'pd',n:'Pupila OD',c:PK,h:'Centro da pupila direita do cliente (normalmente à esquerda na foto).'},
+ {k:'pe',n:'Pupila OE',c:PK,h:'Centro da pupila esquerda do cliente (normalmente à direita na foto).'},
+ {k:'pt',n:'Centro da ponte',c:CY,h:'Meio da ponte da armação, exatamente entre as duas lentes.'},
+ {k:'bd',n:'Base OD',c:CY,h:'Ponto mais baixo do aro interno da lente OD.'},
+ {k:'be',n:'Base OE',c:CY,h:'Ponto mais baixo do aro interno da lente OE.'}];
+const byK=Object.fromEntries(P.map(p=>[p.k,p]));
+let src=null,pts={},sel='r1',zoom=1,ox=0,oy=0,base=1,drag=null,demo=true,dpr=1,lastW=0,R=null;
+const ptrs=new Map();let pinch=null;
+const LS='otica-dnp-v1';
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const f1=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---- exemplo desenhado ---- */
+function makeDemo(){
+  const c=document.createElement('canvas');c.width=1200;c.height=900;const g=c.getContext('2d');
+  const bg=g.createLinearGradient(0,0,0,900);bg.addColorStop(0,'#cfd5da');bg.addColorStop(1,'#9aa4ad');g.fillStyle=bg;g.fillRect(0,0,1200,900);
+  g.fillStyle='#e0b394';g.beginPath();g.ellipse(600,480,330,420,0,0,7);g.fill();
+  g.fillStyle='#3a2b22';g.beginPath();g.ellipse(600,150,350,190,0,Math.PI,0);g.fill();
+  [[420,400],[785,401]].forEach(([x,y])=>{g.fillStyle='#fff';g.beginPath();g.ellipse(x,y,62,30,0,0,7);g.fill();
+    g.fillStyle='#5a3d2a';g.beginPath();g.arc(x,y,24,0,7);g.fill();g.fillStyle='#111';g.beginPath();g.arc(x,y,10,0,7);g.fill();
+    g.fillStyle='#fff';g.beginPath();g.arc(x+6,y-7,4,0,7);g.fill();g.strokeStyle='#6b4a36';g.lineWidth=6;g.beginPath();g.ellipse(x,y-70,70,14,0,Math.PI,0);g.stroke()});
+  g.strokeStyle='#b98466';g.lineWidth=5;g.beginPath();g.moveTo(600,430);g.lineTo(585,610);g.lineTo(620,615);g.stroke();
+  g.strokeStyle='#1d1f22';g.lineWidth=14;
+  const rr=(x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,r);g.stroke()};
+  rr(265,300,314,260,70);rr(621,300,314,260,70);
+  g.beginPath();g.moveTo(579,360);g.quadraticCurveTo(600,340,621,360);g.stroke();
+  g.beginPath();g.moveTo(265,350);g.lineTo(230,360);g.moveTo(935,350);g.lineTo(970,360);g.stroke();
+  return c}
+
+/* ---- tela ---- */
+const S=()=>base*zoom;
+const toS=p=>({x:p.x*S()+ox,y:p.y*S()+oy});
+const toI=(x,y)=>({x:(x-ox)/S(),y:(y-oy)/S()});
+function layout(force){
+  const w=stage.clientWidth;if(!w||(!force&&w===lastW))return;lastW=w;
+  const asp=src?src.height/src.width:.75;
+  const h=Math.max(300,Math.min(innerHeight*.7,w*asp,720));stage.style.height=h+'px';
+  dpr=devicePixelRatio||1;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);fit();draw()}
+function fit(){if(!src)return;const w=stage.clientWidth,h=stage.clientHeight;base=Math.min(w/src.width,h/src.height);zoom=1;ox=(w-src.width*S())/2;oy=(h-src.height*S())/2}
+function clampPan(){const w=stage.clientWidth,h=stage.clientHeight,iw=src.width*S(),ih=src.height*S();
+  ox=iw<=w?(w-iw)/2:Math.min(0,Math.max(w-iw,ox));oy=ih<=h?(h-ih)/2:Math.min(0,Math.max(h-ih,oy))}
+function setZoom(z,cx,cy){if(!src)return;const i=toI(cx,cy);zoom=Math.min(10,Math.max(1,z));ox=cx-i.x*S();oy=cy-i.y*S();clampPan();draw()}
+
+/* ---- geometria ---- */
+const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y}),dot=(a,b)=>a.x*b.x+a.y*b.y;
+function geom(){
+  let u={x:1,y:0};const p=pts;
+  if(p.bd&&p.be&&Math.hypot(p.be.x-p.bd.x,p.be.y-p.bd.y)>5)u=sub(p.be,p.bd);
+  else if(p.pd&&p.pe)u=sub(p.pe,p.pd);
+  const L=Math.hypot(u.x,u.y)||1;u={x:u.x/L,y:u.y/L};if(u.x<0)u={x:-u.x,y:-u.y};
+  let v={x:-u.y,y:u.x};if(v.y<0)v={x:-v.x,y:-v.y};
+  return{u,v}}
+function compute(){
+  const p=pts,{u,v}=geom(),mm=+$('refMm').value,D=+$('dist').value*10,cr=+$('cr').value;
+  const ppm=p.r1&&p.r2&&mm>0?Math.hypot(p.r2.x-p.r1.x,p.r2.y-p.r1.y)/mm:0;
+  const corr=$('corr').checked&&D>0,k=corr?(D+cr)/D:1;
+  const r={ppm,k,corr,tilt:Math.atan2(u.y,u.x)*180/Math.PI};
+  if(ppm){
+    if(p.pt&&p.pd)r.nOD=Math.abs(dot(sub(p.pt,p.pd),u))/ppm;
+    if(p.pt&&p.pe)r.nOE=Math.abs(dot(sub(p.pe,p.pt),u))/ppm;
+    if(p.bd&&p.pd)r.hOD=dot(sub(p.bd,p.pd),v)/ppm;
+    if(p.be&&p.pe)r.hOE=dot(sub(p.be,p.pe),v)/ppm;
+    if(r.nOD!=null)r.dOD=r.nOD*k;if(r.nOE!=null)r.dOE=r.nOE*k;
+    if(r.dOD!=null&&r.dOE!=null){r.dp=r.dOD+r.dOE;r.ndp=r.nOD+r.nOE}}
+  R=r;
+  const set=(id,val)=>{$(id).innerHTML=val==null?'—':f1(val)+'<em>mm</em>'};
+  set('rDOD',r.dOD);set('rDOE',r.dOE);set('rHOD',r.hOD);set('rHOE',r.hOE);set('rDP',r.dp);
+  $('nDOD').textContent=corr&&r.nOD!=null?'medida perto: '+f1(r.nOD):'';
+  $('nDOE').textContent=corr&&r.nOE!=null?'medida perto: '+f1(r.nOE):'';
+  $('nDP').textContent=corr&&r.ndp!=null?'medida perto: '+f1(r.ndp):'';
+  const w=[];
+  if(!ppm)w.push('Marque os dois pontos de referência para calibrar a escala.');
+  if(Math.abs(r.tilt)>3)w.push('Cabeça ou armação inclinada '+f1(Math.abs(r.tilt))+'°. As medidas foram alinhadas à armação, mas o ideal é repetir a foto com a cabeça reta.');
+  if(r.dOD!=null&&r.dOE!=null&&Math.abs(r.dOD-r.dOE)>2.5)w.push('Diferença grande entre DNP OD e OE: confira o centro da ponte e se o rosto estava de frente.');
+  if(r.hOD!=null&&r.hOE!=null&&Math.abs(r.hOD-r.hOE)>2)w.push('Alturas diferem mais de 2 mm: confira o ajuste da armação no rosto.');
+  if((r.hOD!=null&&r.hOD<14)||(r.hOE!=null&&r.hOE<14))w.push('Altura abaixo de 14 mm: pode não comportar o corredor do multifocal escolhido.');
+  $('warn').textContent=w.join(' ');
+  return r}
+
+/* ---- desenho ---- */
+function tag(x,y,t,col){ctx.font='600 13px Barlow,sans-serif';const w=ctx.measureText(t).width+12;
+  const cw=stage.clientWidth;x=Math.min(Math.max(2,x),cw-w-2);
+  ctx.fillStyle='rgba(8,10,12,.82)';ctx.beginPath();ctx.roundRect(x,y-10,w,20,6);ctx.fill();ctx.fillStyle=col;ctx.fillText(t,x+6,y+4.5)}
+function line(a,b,col,dash,wd){ctx.strokeStyle=col;ctx.lineWidth=wd||1.5;ctx.setLineDash(dash||[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([])}
+function draw(){
+  const w=stage.clientWidth,h=stage.clientHeight;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);if(!src)return;
+  ctx.save();ctx.translate(ox,oy);ctx.scale(S(),S());ctx.imageSmoothingQuality='high';ctx.drawImage(src,0,0);ctx.restore();
+  const p=pts,{u,v}=geom(),r=R||{},big=4000;
+  const add=(a,d,t)=>({x:a.x+d.x*t,y:a.y+d.y*t});
+  if(p.r1&&p.r2){const a=toS(p.r1),b=toS(p.r2);line(a,b,AM,null,2);tag((a.x+b.x)/2-30,Math.min(a.y,b.y)-16,$('refMm').value+' mm',AM)}
+  if(p.bd||p.be){const b0=toS(p.bd||p.be);line(add(b0,u,-big),add(b0,u,big),CY,[8,6])}
+  if(p.pt){const t=toS(p.pt);line(add(t,v,-big),add(t,v,big),CY,[8,6])}
+  [['pd','bd','dOD','hOD'],['pe','be','dOE','hOE']].forEach(([pk,bk,dk,hk])=>{
+    if(!p[pk])return;const q=toS(p[pk]);
+    if(p[bk]||p[pk==='pd'?'be':'bd']){const b=toS(p[bk]||p[pk==='pd'?'be':'bd']);const f=add(q,v,dot(sub(b,q),v));line(q,f,PK,[4,4]);
+      if(r[hk]!=null)tag(f.x+6,(q.y+f.y)/2,'↕ '+f1(r[hk]),PK)}
+    if(p.pt){const t=toS(p.pt);const f=add(q,u,dot(sub(t,q),u));line(q,f,PK,[4,4]);
+      if(r[dk]!=null)tag((q.x+f.x)/2-24,q.y-24,'↔ '+f1(r[dk]),PK)}});
+  P.forEach(d=>{if(!p[d.k])return;const q=toS(p[d.k]),on=d.k===sel;
+    ctx.strokeStyle=d.c;ctx.lineWidth=on?2.5:1.5;ctx.beginPath();ctx.arc(q.x,q.y,on?13:10,0,7);ctx.stroke();
+    line({x:q.x-18,y:q.y},{x:q.x-5,y:q.y},d.c);line({x:q.x+5,y:q.y},{x:q.x+18,y:q.y},d.c);
+    line({x:q.x,y:q.y-18},{x:q.x,y:q.y-5},d.c);line({x:q.x,y:q.y+5},{x:q.x,y:q.y+18},d.c);
+    if(on)tag(q.x+16,q.y+20,d.n,d.c)});
+  if(drag&&drag.k&&drag.moved){const q=p[drag.k],s=toS(q),R0=Math.min(80,w*.2),cx=s.x<w/2?w-R0-12:R0+12,cy=R0+12,m=S()*3;
+    ctx.save();ctx.beginPath();ctx.arc(cx,cy,R0,0,7);ctx.clip();ctx.fillStyle='#000';ctx.fillRect(cx-R0,cy-R0,R0*2,R0*2);
+    ctx.translate(cx-q.x*m,cy-q.y*m);ctx.scale(m,m);ctx.drawImage(src,0,0);ctx.restore();
+    ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,R0,0,7);ctx.stroke();
+    const c=byK[drag.k].c;line({x:cx-R0,y:cy},{x:cx-4,y:cy},c,null,1);line({x:cx+4,y:cy},{x:cx+R0,y:cy},c,null,1);line({x:cx,y:cy-R0},{x:cx,y:cy-4},c,null,1);line({x:cx,y:cy+4},{x:cx,y:cy+R0},c,null,1)}}
+
+/* ---- painel ---- */
+function ui(){
+  const d=byK[sel];$('stName').textContent=d.n+(pts[sel]?' — marcado':'');$('stHint').textContent=d.h;
+  $('chips').innerHTML=P.map(p=>`<button class="chip${pts[p.k]?' ok':''}${p.k===sel?' on':''}" style="--c:${p.c}" data-k="${p.k}" aria-pressed="${p.k===sel}"><i></i>${p.n}</button>`).join('');
+  $('demoTag').style.display=demo?'':'none'}
+function refresh(){compute();ui();draw()}
+
+/* ---- toque ---- */
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+cv.addEventListener('pointerdown',e=>{if(!src)return;cv.setPointerCapture(e.pointerId);const q=pos(e);ptrs.set(e.pointerId,q);
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:zoom};drag=null;return}
+  let hit=null,best=30;for(const k in pts){const s=toS(pts[k]),d=Math.hypot(s.x-q.x,s.y-q.y);if(d<best){best=d;hit=k}}
+  drag={k:hit,x:q.x,y:q.y,sx:q.x,sy:q.y,moved:false};if(hit){sel=hit;ui()}draw()});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const q=pos(e);ptrs.set(e.pointerId,q);
+  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];setZoom(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,(a.x+b.x)/2,(a.y+b.y)/2);return}
+  if(!drag)return;const dx=q.x-drag.x,dy=q.y-drag.y;if(Math.hypot(q.x-drag.sx,q.y-drag.sy)>6)drag.moved=true;
+  if(drag.k&&drag.moved){pts[drag.k].x+=dx/S();pts[drag.k].y+=dy/S();compute()}
+  else if(!drag.k&&drag.moved&&zoom>1){ox+=dx;oy+=dy;clampPan()}
+  drag.x=q.x;drag.y=q.y;draw()});
+function up(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);
+  if(pinch){if(ptrs.size===0)pinch=null;return}
+  if(drag&&!drag.moved&&!drag.k){const i=toI(drag.sx,drag.sy);
+    if(i.x>=0&&i.y>=0&&i.x<=src.width&&i.y<=src.height){pts[sel]=i;const nx=P.find(p=>!pts[p.k]);if(nx)sel=nx.k}}
+  drag=null;refresh()}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();const q=pos(e);setZoom(zoom*(e.deltaY<0?1.2:1/1.2),q.x,q.y)},{passive:false});
+const mid=()=>[stage.clientWidth/2,stage.clientHeight/2];
+$('zIn').onclick=()=>{const p=pts[sel];if(p){const s=toS(p);setZoom(zoom*1.6,s.x,s.y)}else setZoom(zoom*1.6,...mid())};
+$('zOut').onclick=()=>setZoom(zoom/1.6,...mid());
+$('zFit').onclick=()=>{fit();draw()};
+$('chips').onclick=e=>{const b=e.target.closest('[data-k]');if(b){sel=b.dataset.k;ui();draw()}};
+document.querySelectorAll('.nud [data-n]').forEach(b=>b.onclick=()=>{const p=pts[sel];if(!p)return;const [dx,dy]=b.dataset.n.split(',').map(Number);p.x+=dx/S();p.y+=dy/S();refresh()});
+$('clrPt').onclick=()=>{delete pts[sel];refresh()};
+
+/* ---- foto ---- */
+function openFile(file){if(!file)return;const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{const M=2400,sc=Math.min(1,M/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');
+    c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    src=c;pts={};sel='r1';demo=false;layout(true);refresh();stage.scrollIntoView({behavior:'smooth',block:'start'})};
+  img.onerror=()=>{$('msg').textContent='Não foi possível abrir esta imagem. Tente JPG ou PNG.'};img.src=url}
+$('fCam').onchange=e=>openFile(e.target.files[0]);$('fGal').onchange=e=>openFile(e.target.files[0]);
+
+/* ---- calibração e ajustes ---- */
+const HINT={A:'Marque Ref. 1 e Ref. 2 nas bordas internas esquerda e direita de uma lente, na linha mais larga. Use a medida A gravada na haste (ex.: 52 em 52□18).',
+ C:'Encoste um cartão padrão (85,6 mm) na testa, no mesmo plano da armação, e marque as duas pontas do lado longo.',
+ O:'Use qualquer medida conhecida no plano da armação, como a largura total da frente medida com régua.'};
+function refUi(){const t=$('refT').value;if(t==='C')$('refMm').value=85.6;$('refMm').disabled=t==='C';$('refHint').textContent=HINT[t]}
+const cfg=load(LS+'-cfg',null);
+if(cfg){['refT','refMm','dist','cr'].forEach(k=>{if(cfg[k]!=null)$(k).value=cfg[k]});$('corr').checked=cfg.corr!==false}
+const saveCfg=()=>store(LS+'-cfg',{refT:$('refT').value,refMm:$('refMm').value,dist:$('dist').value,cr:$('cr').value,corr:$('corr').checked});
+$('refT').onchange=()=>{refUi();saveCfg();refresh()};
+['refMm','dist','cr','corr'].forEach(k=>$(k).addEventListener('input',()=>{saveCfg();refresh()}));
+
+/* ---- histórico ---- */
+let H=load(LS,[]);if(!Array.isArray(H))H=[];
+const F=v=>v==null?'':f1(v);
+function renderH(){
+  if(!H.length){$('hist').innerHTML='<p class="mut">Nenhuma medida salva ainda. As medidas ficam só neste navegador; use “Copiar planilha” para guardar em outro lugar.</p>';return}
+  $('hist').innerHTML='<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Cliente</th><th class="n">DNP OD</th><th class="n">DNP OE</th><th class="n">Alt. OD</th><th class="n">Alt. OE</th><th class="n">DP</th><th></th></tr></thead><tbody>'+
+  H.map((r,i)=>`<tr><td>${esc(r.data)}</td><td>${esc(r.nome||'—')}</td><td class="n">${F(r.dOD)}</td><td class="n">${F(r.dOE)}</td><td class="n">${F(r.hOD)}</td><td class="n">${F(r.hOE)}</td><td class="n">${F(r.dp)}</td><td><button class="del" data-i="${i}">Excluir</button></td></tr>`).join('')+'</tbody></table></div>'}
+$('hist').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;if(b.dataset.c){H.splice(+b.dataset.i,1);store(LS,H);renderH()}else{b.dataset.c='1';b.textContent='Confirmar'}};
+function copy(t,ok){const done=()=>{$('msg').textContent=ok};const fb=()=>{const ta=$('clipFb');ta.value=t;ta.select();try{document.execCommand('copy');done()}catch(e){$('msg').textContent='Não foi possível copiar automaticamente.'}};
+  try{navigator.clipboard.writeText(t).then(done,fb)}catch(e){fb()}}
+function resumo(r,nome){return`${nome?'Cliente: '+nome+'\n':''}DNP OD: ${F(r.dOD)} mm | DNP OE: ${F(r.dOE)} mm | DP: ${F(r.dp)} mm\nAltura OD: ${F(r.hOD)} mm | Altura OE: ${F(r.hOE)} mm${r.corr?'\n(DNP corrigida para longe)':''}`}
+$('bSave').onclick=()=>{const r=compute();if(r.dOD==null||r.dOE==null||r.hOD==null||r.hOE==null){$('msg').textContent='Marque todos os pontos antes de salvar.';return}
+  H.unshift({data:new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}),nome:$('cli').value.trim(),dOD:r.dOD,dOE:r.dOE,hOD:r.hOD,hOE:r.hOE,dp:r.dp,corr:r.corr});
+  store(LS,H);renderH();$('msg').textContent='Medida salva no histórico.';$('cli').value=''};
+$('bCopy').onclick=()=>{const r=compute();if(r.dOD==null&&r.hOD==null){$('msg').textContent='Ainda não há medidas para copiar.';return}copy(resumo(r,$('cli').value.trim()),'Resumo copiado.')};
+$('bCsv').onclick=()=>{if(!H.length){$('msg').textContent='O histórico está vazio.';return}
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  copy('Data;Cliente;DNP OD;DNP OE;Altura OD;Altura OE;DP;Corrigida longe\n'+H.map(r=>[q(r.data),q(r.nome||''),F(r.dOD),F(r.dOE),F(r.hOD),F(r.hOE),F(r.dp),r.corr?'sim':'não'].join(';')).join('\n'),'Planilha copiada — cole no Excel ou Google Planilhas.')};
+
+/* ---- início com exemplo ---- */
+src=makeDemo();
+pts={r1:{x:272,y:420},r2:{x:572,y:420},pd:{x:420,y:400},pe:{x:785,y:401},pt:{x:600,y:360},bd:{x:420,y:553},be:{x:785,y:553}};sel='pd';
+$('refT').value=cfg?$('refT').value:'A';if(!cfg)$('refMm').value=52;
+refUi();renderH();
+const ro=new ResizeObserver(()=>layout(false));ro.observe(stage.parentElement);
+layout(true);refresh();
+/* PWA: funciona offline e pode ser instalado quando servido por HTTPS (GitHub Pages) */
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
